@@ -1,0 +1,49 @@
+name: AsikLauncher APK
+on: [push, workflow_dispatch]
+
+env:
+  LAUNCHER_NAME: AsikLauncher
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: AngelAuraMC/Amethyst-Android
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Get JRE 8
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: app_pojavlauncher/src/main/assets/components/jre
+          workflow_conclusion: completed
+          repo: AngelAuraMC/angelauramc-openjdk-build
+          branch: buildjre8
+          name: jre8-pojav
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+          gradle-version: "9.6.1"
+
+      - name: Rename launcher
+        run: |
+          sed -i -E "s/(\"app_(short_)?name\", \")Amethyst( \(Debug\))?\"/\1$LAUNCHER_NAME\"/" app_pojavlauncher/build.gradle
+          sed -i -E "s/(name=\"app_(short_)?name\"[^>]*>)Amethyst</\1$LAUNCHER_NAME</" app_pojavlauncher/src/main/res/values/strings.xml
+
+      - name: Build APK
+        run: |
+          ./scripts/languagelist_updater.sh
+          gradle :app_pojavlauncher:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AsikLauncher
+          path: app_pojavlauncher/build/outputs/apk/debug/*.apk
